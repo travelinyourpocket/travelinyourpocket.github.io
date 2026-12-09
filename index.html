@@ -223,28 +223,31 @@
     var ua = navigator.userAgent || '';
     var isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var isInApp = /KAKAOTALK|NAVER\(|FBAN|FBAV|Instagram|Line\/|DaumApps|; wv\)/i.test(ua);
+    var isInApp = /KAKAOTALK|NAVER\(|FBAN|FBAV|Instagram|DaumApps|; wv\)/i.test(ua) || /\bLine\/\d/.test(ua);
     var isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
-    var deferredPrompt = null, sheet = null, btn = null;
+    var deferredPrompt = null, sheet = null, btn = null, autoReady = false;
 
+    function dismissed() { return Date.now() <= parseInt(lsGet(LS_KEY) || '0', 10) && !/[?&]install=1/.test(location.search); }
     function hideSheet() { sheet = sheet || document.getElementById('tipInstallSheet'); if (sheet) sheet.style.display = 'none'; }
     function dismiss(days) { lsSet(LS_KEY, String(Date.now() + days * 864e5)); hideSheet(); }
+    function head() {
+      return '<div class="tip-row"><img src="/icon-192.png" alt=""><div><div class="tip-title">TIP여행맵을 홈 화면에 추가</div>' +
+        '<div class="tip-sub">아이콘 하나로 다낭·하노이 지도를 바로 열 수 있어요</div></div></div>';
+    }
     function buildSheet() {
       sheet = document.getElementById('tipInstallSheet');
       if (!sheet || isStandalone) return;
-      var head = '<div class="tip-row"><img src="/icon-192.png" alt=""><div><div class="tip-title">TIP여행맵을 홈 화면에 추가</div>' +
-        '<div class="tip-sub">아이콘 하나로 다낭·하노이 지도를 바로 열 수 있어요</div></div></div>';
       var html;
-      if (isInApp) {
-        html = head + '<div class="tip-steps">카카오톡·인스타그램 같은 앱 안에서는 추가할 수 없어요.<br>오른쪽 위 <b>⋮</b> 메뉴에서 <b>“다른 브라우저로 열기”</b>를 눌러 ' + (isIOS ? '사파리' : '크롬') + '로 열어 주세요.</div>' +
-          '<div class="tip-btns"><button class="tip-later" data-a="later">확인</button></div>';
-      } else if (deferredPrompt) {
-        html = head + '<div class="tip-btns"><button class="tip-later" data-a="later">나중에</button><button class="tip-primary" data-a="install">📲 홈 화면에 추가</button></div><button class="tip-never" data-a="never">다시 보지 않기</button>';
-      } else if (isIOS) {
-        html = head + '<div class="tip-steps"><b>1.</b> 화면 아래(또는 위)의 <b>공유 버튼 ⬆️</b>을 누르세요<br><b>2.</b> <b>“홈 화면에 추가”</b>를 누르세요<br><b>3.</b> 오른쪽 위 <b>“추가”</b>를 누르면 끝!</div>' +
+      if (deferredPrompt && !isInApp) {
+        html = head() + '<div class="tip-btns"><button class="tip-later" data-a="later">나중에</button><button class="tip-primary" data-a="install">📲 홈 화면에 추가</button></div><button class="tip-never" data-a="never">다시 보지 않기</button>';
+      } else if (isIOS && !isInApp) {
+        html = head() + '<div class="tip-steps"><b>1.</b> 화면 아래(또는 위)의 <b>공유 버튼 ⬆️</b>을 누르세요<br><b>2.</b> <b>“홈 화면에 추가”</b>를 누르세요<br><b>3.</b> 오른쪽 위 <b>“추가”</b>를 누르면 끝!</div>' +
           '<div class="tip-btns"><button class="tip-later" data-a="later">나중에</button><button class="tip-primary" data-a="later">확인했어요</button></div><button class="tip-never" data-a="never">다시 보지 않기</button>';
       } else {
-        html = head + '<div class="tip-steps">브라우저 메뉴(⋮)에서 <b>“홈 화면에 추가”</b> 또는 <b>“앱 설치”</b>를 눌러 주세요.</div><div class="tip-btns"><button class="tip-primary" data-a="later">확인</button></div>';
+        /* 카카오톡 같은 앱 안, 시크릿 창, 설치를 지원하지 않는 곳: 일반 브라우저로 접속하라는 안내만 */
+        var where = isInApp ? '카카오톡·인스타그램 같은 앱 안에서는' : '시크릿 창이나 이 브라우저에서는';
+        html = head() + '<div class="tip-steps">' + where + ' 홈 화면에 추가할 수 없어요.<br><b>일반 브라우저(크롬·사파리)로 접속</b>해야 추가할 수 있어요.</div>' +
+          '<div class="tip-btns"><button class="tip-primary" data-a="later">확인</button></div>';
       }
       sheet.innerHTML = html; sheet.style.display = 'block';
       sheet.onclick = function (ev) {
@@ -255,23 +258,24 @@
         } else if (a === 'never') { dismiss(3650); } else { dismiss(7); }
       };
     }
-    /* 히어로의 버튼: 누르면 바로 설치 창(안드로이드) 또는 안내(그 외) */
+    /* 히어로의 버튼: 바로 설치 창(가능할 때) 또는 안내 */
     window.tipInstallClick = function () {
-      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; }).catch(function () {}); }
+      if (deferredPrompt && !isInApp) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; }).catch(function () {}); }
       else buildSheet();
       try { gtag('event', 'install_click', {}); } catch (e) {}
     };
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; });
+    /* 자동 안내: 폰에서 처음 열 때 한 번 (설치 가능할 때, 앱 안 브라우저일 때, 아이폰일 때) */
+    function maybeAutoShow() {
+      if (!autoReady || !isMobile || isStandalone || dismissed()) return;
+      var s = document.getElementById('tipInstallSheet'); if (s && s.style.display === 'block') return;
+      if (isInApp || isIOS || deferredPrompt) buildSheet();
+    }
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; maybeAutoShow(); });
     window.addEventListener('appinstalled', function () { hideSheet(); lsSet(LS_KEY, String(Date.now() + 3650 * 864e5)); if (btn) btn.style.display = 'none'; try { gtag('event', 'app_installed', {}); } catch (e) {} });
     window.addEventListener('DOMContentLoaded', function () {
       btn = document.getElementById('tipInstallBtn');
       if (btn && !isStandalone) btn.style.display = 'inline-block';
-      if (isMobile && !isStandalone) {
-        setTimeout(function () {
-          var until = parseInt(lsGet(LS_KEY) || '0', 10);
-          if (Date.now() > until || /[?&]install=1/.test(location.search)) buildSheet();
-        }, 3500);
-      }
+      setTimeout(function () { autoReady = true; maybeAutoShow(); }, 3500);
     });
   })();
   </script>
