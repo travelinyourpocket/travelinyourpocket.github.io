@@ -23,6 +23,13 @@
   <meta property="og:site_name" content="Travel In your Pocket">
 
   <title>Travel In your Pocket</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0f1923">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="TIP여행맵">
+  <meta name="application-name" content="TIP여행맵">
 
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -95,6 +102,20 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .loading-text { font-size: 17px; font-weight: 600; color: rgba(255,255,255,0.85); letter-spacing: 0.3px; }
     .loading-sub { font-size: 13px; color: rgba(255,255,255,0.35); margin-top: -16px; }
+    /* 📲 홈 화면에 추가 */
+    .tip-install-btn { display:none; margin-top:22px; padding:12px 24px; border-radius:24px; border:1px solid #ffd23f; background:rgba(255,210,63,0.12); color:#ffd23f; font-size:15px; font-weight:700; font-family:inherit; cursor:pointer; transition:all .2s; }
+    .tip-install-btn:hover { background:rgba(255,210,63,0.22); }
+    #tipInstallSheet { display:none; position:fixed; left:50%; bottom:0; transform:translateX(-50%); width:100%; max-width:560px; z-index:99998; padding:22px 22px 28px; background:#fff; color:#1a2a4a; border-radius:24px 24px 0 0; box-shadow:0 -8px 40px rgba(0,0,0,.45); }
+    #tipInstallSheet .tip-row { display:flex; align-items:center; gap:16px; }
+    #tipInstallSheet img { width:64px; height:64px; border-radius:15px; flex:none; box-shadow:0 3px 10px rgba(0,0,0,.25); }
+    #tipInstallSheet .tip-title { font-size:19px; font-weight:800; line-height:1.3; }
+    #tipInstallSheet .tip-sub { font-size:14.5px; color:#556; line-height:1.45; margin-top:4px; }
+    #tipInstallSheet .tip-steps { margin-top:16px; padding:14px 16px; background:#f1f4fb; border-radius:14px; font-size:15.5px; line-height:1.75; }
+    #tipInstallSheet .tip-btns { display:flex; gap:12px; margin-top:18px; }
+    #tipInstallSheet button { flex:1; height:52px; border:none; border-radius:26px; font-size:17px; font-weight:800; cursor:pointer; font-family:inherit; }
+    #tipInstallSheet .tip-primary { background:linear-gradient(135deg,#2f6fd0,#4285f4); color:#fff; flex:2; }
+    #tipInstallSheet .tip-later { background:#e8ecf4; color:#456; }
+    #tipInstallSheet .tip-never { background:none; color:#889; font-size:14px; height:40px; width:100%; margin-top:6px; font-weight:600; }
   </style>
 
   <script>
@@ -124,6 +145,7 @@
         <button class="city-tag coming-soon" disabled>🇹🇭 방콕 <small>(서비스 준비중)</small></button>
         <span class="city-tag soon">+ 더 많은 도시 준비 중</span>
       </div>
+      <button id="tipInstallBtn" class="tip-install-btn" onclick="tipInstallClick()">📲 홈 화면에 추가</button>
     </div>
   </section>
 
@@ -187,6 +209,71 @@
     window.addEventListener('pageshow', function(e) {
       if (e.persisted) document.getElementById('loadingOverlay').classList.remove('show');
     });
+  </script>
+  <div id="tipInstallSheet" role="dialog" aria-label="홈 화면에 추가"></div>
+  <script>
+  /* 📲 TIP여행맵 홈 화면에 추가 (랜딩페이지 전용) */
+  (function () {
+    var LS_KEY = 'tipInstallDismissedUntil';
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+    }
+    var ua = navigator.userAgent || '';
+    var isStandalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isInApp = /KAKAOTALK|NAVER\(|FBAN|FBAV|Instagram|Line\/|DaumApps|; wv\)/i.test(ua);
+    var isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
+    var deferredPrompt = null, sheet = null, btn = null;
+
+    function hideSheet() { sheet = sheet || document.getElementById('tipInstallSheet'); if (sheet) sheet.style.display = 'none'; }
+    function dismiss(days) { lsSet(LS_KEY, String(Date.now() + days * 864e5)); hideSheet(); }
+    function buildSheet() {
+      sheet = document.getElementById('tipInstallSheet');
+      if (!sheet || isStandalone) return;
+      var head = '<div class="tip-row"><img src="/icon-192.png" alt=""><div><div class="tip-title">TIP여행맵을 홈 화면에 추가</div>' +
+        '<div class="tip-sub">아이콘 하나로 다낭·하노이 지도를 바로 열 수 있어요</div></div></div>';
+      var html;
+      if (isInApp) {
+        html = head + '<div class="tip-steps">카카오톡·인스타그램 같은 앱 안에서는 추가할 수 없어요.<br>오른쪽 위 <b>⋮</b> 메뉴에서 <b>“다른 브라우저로 열기”</b>를 눌러 ' + (isIOS ? '사파리' : '크롬') + '로 열어 주세요.</div>' +
+          '<div class="tip-btns"><button class="tip-later" data-a="later">확인</button></div>';
+      } else if (deferredPrompt) {
+        html = head + '<div class="tip-btns"><button class="tip-later" data-a="later">나중에</button><button class="tip-primary" data-a="install">📲 홈 화면에 추가</button></div><button class="tip-never" data-a="never">다시 보지 않기</button>';
+      } else if (isIOS) {
+        html = head + '<div class="tip-steps"><b>1.</b> 화면 아래(또는 위)의 <b>공유 버튼 ⬆️</b>을 누르세요<br><b>2.</b> <b>“홈 화면에 추가”</b>를 누르세요<br><b>3.</b> 오른쪽 위 <b>“추가”</b>를 누르면 끝!</div>' +
+          '<div class="tip-btns"><button class="tip-later" data-a="later">나중에</button><button class="tip-primary" data-a="later">확인했어요</button></div><button class="tip-never" data-a="never">다시 보지 않기</button>';
+      } else {
+        html = head + '<div class="tip-steps">브라우저 메뉴(⋮)에서 <b>“홈 화면에 추가”</b> 또는 <b>“앱 설치”</b>를 눌러 주세요.</div><div class="tip-btns"><button class="tip-primary" data-a="later">확인</button></div>';
+      }
+      sheet.innerHTML = html; sheet.style.display = 'block';
+      sheet.onclick = function (ev) {
+        var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a'); if (!a) return;
+        if (a === 'install' && deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function (r) { deferredPrompt = null; hideSheet(); if (r && r.outcome === 'dismissed') dismiss(7); }).catch(hideSheet);
+        } else if (a === 'never') { dismiss(3650); } else { dismiss(7); }
+      };
+    }
+    /* 히어로의 버튼: 누르면 바로 설치 창(안드로이드) 또는 안내(그 외) */
+    window.tipInstallClick = function () {
+      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; }).catch(function () {}); }
+      else buildSheet();
+      try { gtag('event', 'install_click', {}); } catch (e) {}
+    };
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; });
+    window.addEventListener('appinstalled', function () { hideSheet(); lsSet(LS_KEY, String(Date.now() + 3650 * 864e5)); if (btn) btn.style.display = 'none'; try { gtag('event', 'app_installed', {}); } catch (e) {} });
+    window.addEventListener('DOMContentLoaded', function () {
+      btn = document.getElementById('tipInstallBtn');
+      if (btn && !isStandalone) btn.style.display = 'inline-block';
+      if (isMobile && !isStandalone) {
+        setTimeout(function () {
+          var until = parseInt(lsGet(LS_KEY) || '0', 10);
+          if (Date.now() > until || /[?&]install=1/.test(location.search)) buildSheet();
+        }, 3500);
+      }
+    });
+  })();
   </script>
 </body>
 </html>
