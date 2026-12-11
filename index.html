@@ -48,7 +48,8 @@
     h1 { font-size: 72px; font-weight: 900; line-height: 1.1; margin-bottom: 24px; }
     h1 em { color: #4285f4; font-style: normal; }
     .hero-desc { font-size: 18px; color: rgba(255,255,255,0.65); line-height: 1.7; margin-bottom: 36px; }
-    .cities { display: flex; flex-wrap: wrap; gap: 10px; }
+    .cities { display: flex; flex-direction: column; gap: 10px; }
+    .city-row { display: flex; flex-wrap: wrap; gap: 10px; }
     .city-tag {
       background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
       padding: 8px 18px; border-radius: 20px; font-size: 14px;
@@ -134,19 +135,27 @@
   <section class="hero">
     <div class="hero-content">
       <div class="hero-tag">✈️ AI Travel Guide</div>
-      <h1>Travel In<br>your <em>Pocket</em></h1>
+      <h1><em>T</em>ravel<br><em>I</em>n your<br><em>P</em>ocket</h1>
       <p class="hero-desc">
         여행지의 맛집, 카페, 관광지, 숙소를<br>
         AI와 함께 스마트하게 탐색하는 여행 지도 앱
       </p>
       <div class="cities">
-        <button class="city-tag" onclick="openCity('하노이')">🇻🇳 하노이</button>
-        <button class="city-tag" onclick="openCity('다낭')">🇻🇳 다낭</button>
-        <button class="city-tag" onclick="openCity('치앙마이')">🇹🇭 치앙마이</button>
-        <button class="city-tag" onclick="openCity('방콕')">🇹🇭 방콕</button>
-        <button class="city-tag" onclick="openCity('호치민')">🇻🇳 호치민</button>
-        <button class="city-tag" onclick="openCity('타이페이')">🇹🇼 타이페이</button>
-        <span class="city-tag soon">+ 더 많은 도시 준비 중</span>
+        <div class="city-row">
+          <button class="city-tag" onclick="openCity('하노이')">🇻🇳 하노이</button>
+          <button class="city-tag" onclick="openCity('다낭')">🇻🇳 다낭</button>
+          <button class="city-tag" onclick="openCity('호치민')">🇻🇳 호치민</button>
+        </div>
+        <div class="city-row">
+          <button class="city-tag" onclick="openCity('치앙마이')">🇹🇭 치앙마이</button>
+          <button class="city-tag" onclick="openCity('방콕')">🇹🇭 방콕</button>
+        </div>
+        <div class="city-row">
+          <button class="city-tag" onclick="openCity('타이페이')">🇹🇼 타이페이</button>
+        </div>
+        <div class="city-row">
+          <span class="city-tag soon">+ 더 많은 도시 준비 중</span>
+        </div>
       </div>
       <button id="tipInstallBtn" class="tip-install-btn" onclick="tipInstallClick()">📲 홈 화면에 추가</button>
     </div>
